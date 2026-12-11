@@ -1,0 +1,7 @@
+case,expected,fp32,bf16,same_decision
+wait_complaint,1,0.97844416,0.97838473,True
+wait_praise,0,0.016251193,0.017045317,True
+staff_complaint,1,0.99850523,0.9985221,True
+staff_praise,0,7.9530306e-05,7.967302e-05,True
+price_complaint,1,0.9967583,0.9967775,True
+closure_complaint,1,0.9837916,0.98166555,True

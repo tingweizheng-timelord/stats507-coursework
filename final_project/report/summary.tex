@@ -1,0 +1,203 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\definecolor{boxfill}{HTML}{F1F6F9}
+\definecolor{boxline}{HTML}{0072B2}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Disneyland Guest Complaints Across Three Parks: Zero-Shot Detection and Error-Aware Regression}, pdfauthor={Tingwei Zheng}}
+\input{values.tex}
+\begin{document}
+
+\title{Disneyland Guest Complaints Across Three Parks:\\ Zero-Shot Detection and Error-Aware Regression}
+
+\author{\IEEEauthorblockN{Tingwei Zheng}
+\IEEEauthorblockA{\textit{DATASCI 507: Data Science Analytics using Python} \\
+\textit{University of Michigan}\\
+Ann Arbor, MI, USA}}
+
+\maketitle
+
+\begin{abstract}
+Star ratings show how satisfied theme park visitors are but not what went wrong. This project detects six complaint types, about waiting, prices, food, staff, crowding and closures, in \NEligible{} English TripAdvisor reviews of three Disneyland parks and relates them to the ratings. A keyword baseline and the Hugging Face zero-shot model \texttt{facebook/bart-large-mnli} were compared on 100 development reviews and tested once on 200 held-out reviews with reference labels. Weighted to the review population, macro F1 was \TestBartFw{} for BART and \TestRuleFw{} for the keyword rule, with a bootstrap interval of \DiffWLo{} to \DiffWHi{} for the difference. In a stratified sample of \BartN{} reviews, a regression with park interactions and HC3 standard errors links staff complaints to the largest rating drops within each park, \BCAStaffAbs{} to \BParisStaffAbs{} stars. Classification errors change this reading. On the labeled test reviews, BART predictions shift part of the waiting and closure differences to staff, and keeping only high-confidence predictions does not remove this shift. A prediction-powered correction finds pooled differences of \PBPPIWait{} stars for waiting and \PBPPIClosure{} stars for closures, while the interval for staff includes zero.
+\end{abstract}
+
+\begin{IEEEkeywords}
+aspect-based sentiment analysis, zero-shot classification, natural language inference, online reviews, measurement error, prediction-powered inference
+\end{IEEEkeywords}
+
+\section{Introduction}
+A visitor can enjoy every ride at Disneyland and still leave a low rating because of a two-hour queue or an overpriced meal. The star rating records the verdict, and the review text often gives the reasons. Studies of Disneyland reviews have applied topic modeling~\cite{luo}, compared lexicon-based and supervised sentiment classifiers~\cite{pam}, and used structural topic models to find what makes visits to Shanghai Disney Resort less enjoyable~\cite{bai}. These methods show what visitors discuss and how they feel overall, but not whether a review criticizes a particular part of the visit.
+
+Aspect-based sentiment analysis separates the target of an opinion from its polarity~\cite{pontiki}, and most recent methods for it build on pretrained language models~\cite{absasurvey}. Yin \textit{et al.}~\cite{yin} cast text classification without task-specific training as natural language inference, with the text as premise and a statement about the label as hypothesis. BART~\cite{bart} fine-tuned on the MultiNLI corpus~\cite{mnli} is a widely used public model for this approach~\cite{hfmodel}. Recent work extends zero-shot aspect-based analysis to new domains through chain-of-thought reasoning~\cite{shen}, while a broad evaluation found that large language models still trail specialized models on structured sentiment tasks~\cite{reality}. Language models also serve as annotators, and ChatGPT was more accurate than crowd workers on most annotation tasks studied in~\cite{gilardi}. Predicted labels used as regression covariates, however, bias the coefficients and understate their uncertainty~\cite{fong}. Design-based supervised learning~\cite{dsl} and prediction-powered inference~\cite{ppi} remove this bias by combining many predictions with a small probability sample of reference labels.
+
+The goal of this project is a reproducible Python pipeline that detects complaints, relates them to ratings within each park, and measures how classification errors change these estimates. RQ1 asks how often reviews criticize waiting times, prices, food, staff service, crowding, and closures or maintenance, and how accurately such complaints can be detected. RQ2 asks which complaints go with the largest rating drops within each park. RQ3 asks whether complaint rates differ between reviewers whose reported location matches that of the park and other reviewers. RQ4, added in response to the proposal feedback, asks how classification errors carry over into the regression of RQ2. The pipeline uses pandas, NumPy, scikit-learn, statsmodels, PyTorch, Transformers and matplotlib.\footnote{\raggedright Code, results and documentation: \url{https://github.com/tingweizheng-timelord/stats507-coursework/tree/main/final_project}.}
+
+\section{Method}
+\subsection{Data and Problem Formulation}
+The Disneyland Reviews dataset~\cite{kaggle}, downloaded from a public mirror~\cite{mirror}, contains \NRaw{} TripAdvisor reviews. Each record holds a review ID, a rating from 1 to 5 stars, the month of the visit, the reported location of the reviewer, the review text and the park. Visits range from \YearFirst{} to \YearLast, the median review has \MedianWords{} words, and no record has empty text or an invalid rating. Removing \NDup{} records with a duplicated ID and \NNonEng{} texts that langid~\cite{langid} does not identify as English leaves \NEligible{} reviews (Table~\ref{tab:data}). For a review $i$ with text $x_i$, the classification task maps $x_i$ to a vector $\mathbf{z}_i\in\{0,1\}^6$, where $z_{ia}=1$ if the writer expresses dissatisfaction with aspect $a$. A review that mixes praise and criticism counts as a complaint for the criticized aspect, while praise or a neutral mention does not. The classifiers see only the text.
+
+\begin{table}[t]
+\caption{Review Counts and Ratings by Park}
+\label{tab:data}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\input{tab_data.tex}\\[3pt]
+\parbox{0.96\columnwidth}{\footnotesize Mean rating in stars. Low and top are the shares of reviews with 1 or 2 stars and with 5 stars. No year counts reviews without a visit year.}
+\end{table}
+
+\subsection{Reference Labels}
+A sample of 300 reviews was drawn once from nine strata $h$ formed by park and rating group, with groups of 1 or 2, 3, and 4 or 5 stars. One hundred reviews form the development set and 200 the test set, about 11 and 22 per stratum. Low ratings are oversampled on purpose, so results for the review population use the weight $w_h=N_h/n_h$, where $N_h$ is the number of eligible reviews in stratum $h$ and $n_h$ the number sampled from it. The reference labels were assigned by the language model Claude Opus 5.5 under a written guideline with definitions, examples and fixed rules for borderline cases. The model saw only the review text, in shuffled order, without ratings, parks, the split or any classifier output. Thirty reserved reviews were labeled again in a later pass without access to the first labels, and the two passes agree on \RepeatAgree\% of \RepeatN{} aspect decisions, with Cohen's kappa of \RepeatKappa{} overall and \RepeatKappaMin{} to \RepeatKappaMax{} for single aspects. This check measures consistency, not correctness.
+
+\subsection{Complaint Classifiers}
+Three keyword rules based on regular expressions serve as baselines. The mention rule flags an aspect whenever one of its terms appears. The cue rule requires a negative word within 55 characters of an aspect term in the same clause, unless the word is negated, and the strict rule flags only explicit patterns such as rude staff or long queues. The zero-shot classifier is \texttt{facebook/bart-large-mnli}~\cite{hfmodel}, a model with 407 million parameters loaded at a fixed revision through Transformers~\cite{transformers}. Each pair of a review and an aspect hypothesis, such as The guest complains about long waiting times or queues, is scored separately. With entailment and contradiction logits $\ell_E$ and $\ell_C$, the aspect score and decision are
+\begin{equation}
+s_{ia}=\frac{e^{\ell_E}}{e^{\ell_E}+e^{\ell_C}},\qquad \hat z_{ia}=\mathbf{1}\{s_{ia}\ge t\},
+\label{eq:score}
+\end{equation}
+as in the multi-label mode of the Transformers zero-shot pipeline. Wording A states a complaint, as above, and wording B describes the experience, as in Waiting in line was a frustrating part of this visit. The threshold $t$ takes the values 0.35, 0.5, 0.65 and 0.8. Reviews longer than 288 tokens are split into windows that overlap by 48 tokens, and each aspect keeps its highest window score. Inference runs in bfloat16 on two CPU cores.
+
+\subsection{Selection and Evaluation}
+The eleven configurations, three rules and two wordings with four thresholds each, were ranked by development macro F1, the mean of the six aspect F1 scores. The best configuration of each family was fixed before any test metric was computed. On the test set, precision, recall and F1 are reported for each aspect, unweighted and weighted by $w_h$, with intervals from 2,000 bootstrap resamples drawn within strata. A paired bootstrap compares the two finalists.
+
+\subsection{Rating Regression}
+Because BART inference on a CPU is slow, BART scored a random sample of \BartPerPark{} reviews per park, allocated to rating groups in proportion to their size, while the keyword rule scored all reviews. The rating model is
+\begin{equation}
+r_i=\alpha_{p(i)}+\sum_{a}\bigl(\beta_a+\theta_{a,p(i)}\bigr)\hat z_{ia}+\gamma_{y(i)}+\delta_{g(i)}+\varepsilon_i,
+\label{eq:ols}
+\end{equation}
+where $r_i$ is the star rating, $p(i)$ the park, $y(i)$ the visit year and $g(i)$ the location group, which records whether the reported location matches the park, that is, the United States for California, France for Paris and Hong Kong for Hong Kong. California is the reference park with $\theta_{a,\mathrm{CA}}=0$, so the within-park difference for aspect $a$ is $\beta_a+\theta_{a,p}$. The model is fit by ordinary least squares with HC3 standard errors~\cite{hc3}, and estimates with fewer than five flagged or five unflagged reviews in a park are not reported. Sensitivity checks drop visit year or use the other BART thresholds. The coefficients describe associations, not causal effects.
+
+\subsection{Effect of Classification Errors}
+Classification errors can bias (\ref{eq:ols}) in two ways. False positives put satisfied reviewers into the complaint group and pull the coefficients toward zero. A complaint about one aspect can also raise the score of another, which moves part of a rating penalty to the wrong aspect. Three analyses examine these errors with a pooled model that has park intercepts and six aspect slopes shared by all parks. The first fits this model on the 200 test reviews twice, with reference labels and with BART predictions, both weighted by $w_h$. The second refits it and (\ref{eq:ols}) on high-confidence reviews, whose six BART scores are all at most 0.2 or at least 0.8. The scores are not calibrated probabilities, and the filter changes which reviews are analyzed.
+
+The third is a design-weighted prediction-powered correction~\cite{dsl,ppi}. Let $S$ be the corpus sample with inverse inclusion weights $u_i$ and $T$ the labeled test set with weights $w_j=w_{h(j)}$. With the regression score ${\psi(\mathbf{x},r;\mathbf{b})=\mathbf{x}(r-\mathbf{x}^{\top}\mathbf{b})}$, the coefficients $\mathbf{b}$ solve
+\begin{multline}
+\sum_{i\in S}u_i\,\psi(\hat{\mathbf{x}}_i,r_i;\mathbf{b})
++\sum_{j\in T}w_j\bigl[\psi(\mathbf{x}_j,r_j;\mathbf{b})\\
+-\psi(\hat{\mathbf{x}}_j,r_j;\mathbf{b})\bigr]=\mathbf{0},
+\label{eq:ppi}
+\end{multline}
+where $\mathbf{x}$ holds the regressors built from reference labels and $\hat{\mathbf{x}}$ the same regressors built from predictions. The second sum estimates the gap between the scores from reference labels and from predictions, so for a fixed classifier and a probability sample of labels, $\hat{\mathbf{b}}$ targets the population regression on reference labels. Its sandwich variance adds within-stratum contributions from both samples, which share \NOverlapTest{} reviews. A single complaint indicator in place of the regressors gives corrected complaint rates. The correction removes disagreement with the reference labels, not errors in them. A simulation checks it in \SimReps{} populations of \SimPop{} reviews with a complaint rate of \SimPrevPct\%, a true slope of $-1$, a recall of \SimRecall{} and a false-positive rate of \SimFPRLow{} that rises to \SimFPRHigh{} for ratings below \SimCut, each with \SimPred{} predicted and \SimLab{} labeled reviews.
+
+\section{Results}
+\subsection{Pipeline and Data}
+Fig.~\ref{fig:pipeline} summarizes the pipeline. California has the most reviews and the highest mean rating, \MeanCA{} stars, while Paris has the lowest mean, \MeanParis{} stars, and the largest share of 1 and 2 star ratings, \LowParis\% (Table~\ref{tab:data}). The \NMissYear{} reviews without a visit year, \MissYearPct\% of the corpus, are left out of (\ref{eq:ols}) but kept in the model without year, and \BartMultiWin\% of the \BartN{} sampled reviews needed more than one window. The TF-IDF and logistic regression rating classifier from the proposal reaches \TfAcc\% accuracy, against \TfMaj\% for the most frequent rating.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=1.9mm and 3mm,
+  box/.style={draw=boxline, fill=boxfill, rounded corners=2pt, line width=0.5pt, align=left,
+              inner sep=2.6pt, text width=#1, execute at begin node={\hyphenpenalty=10000}},
+  box/.default=3.98cm, pair/.style={box, minimum height=0.86cm},
+  arr/.style={-{Stealth[length=1.6mm]}, draw=black!60, line width=0.6pt}]
+\node[box=8.55cm] (data) {\textbf{Data.} \NEligible{} English TripAdvisor reviews of three Disneyland parks.};
+\node[pair, below=of data.south west, anchor=north west] (lab) {\textbf{Labeled sample.} 300 stratified reviews, 100 for development and 200 for testing.};
+\node[pair, below=of data.south east, anchor=north east] (clf) {\textbf{Classifiers.} Three keyword rules and BART with two wordings and four thresholds.};
+\node[box=8.55cm, below=of lab.south west, anchor=north west] (sel) {\textbf{Selection and test (RQ1).} Best setting of each family fixed on development data, then tested once.};
+\node[pair, below=of sel.south west, anchor=north west] (reg) {\textbf{Rating regression (RQ2, RQ3).} Park interactions, year and location controls, HC3 errors.};
+\node[pair, below=of sel.south east, anchor=north east] (err) {\textbf{Error analysis (RQ4).} Same-review comparison, high-confidence filter, correction.};
+\draw[arr] (data.south -| lab.north) -- (lab.north);
+\draw[arr] (data.south -| clf.north) -- (clf.north);
+\draw[arr] (lab.south) -- (lab.south |- sel.north);
+\draw[arr] (clf.south) -- (clf.south |- sel.north);
+\draw[arr] (sel.south -| reg.north) -- (reg.north);
+\draw[arr] (sel.south -| err.north) -- (err.north);
+\draw[arr] (reg.east) -- (reg.east -| err.west);
+\end{tikzpicture}
+\caption{Analysis pipeline. Ratings define the sampling strata and enter the regression, but the classifiers never see them.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_parks.pdf}
+\caption{Complaint rates and rating differences by park. (a) Uncorrected rates for both classifiers and BART rates after the prediction-powered correction, with 95\% intervals cut at zero. (b) Within-park differences $\beta_a+\theta_{a,p}$ from (\ref{eq:ols}) with 95\% HC3 intervals, for the keyword rule on \NRegRule{} reviews and for BART on \NRegBart{} sampled reviews, all with a visit year.}
+\label{fig:parks}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Complaint Detection on 200 Held-Out Test Reviews}
+\label{tab:test}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.9pt}
+\input{tab_test.tex}\\[3pt]
+\parbox{0.97\columnwidth}{\footnotesize Pos. counts reference complaints. Population values are weighted by $w_h$, and sample F1 is unweighted. The rule is the mention rule, and BART uses wording A with $t=\BartCut$. Bootstrap 95\% intervals for population macro F1 are \TestRuleFwCI{} for the rule and \TestBartFwCI{} for BART.}
+\end{table}
+
+\subsection{Accuracy of Complaint Detection}
+On the development set, the mention rule had the highest macro F1, \DevRule, just ahead of BART with wording A and ${t=\BartCut}$, at \DevBart. The cue and strict rules reached \DevCue{} and \DevStrict, and wording B at most \DevBartWOne. Table~\ref{tab:test} gives the test results. On the test set as sampled, the two finalists perform alike, with macro F1 of \TestRuleF{} for the rule and \TestBartF{} for BART, and the paired bootstrap interval for their difference, \DiffULo{} to \DiffUHi, includes zero. Weighted to the review population, BART reaches \TestBartFw{} and the rule \TestRuleFw, and the interval for the difference, \DiffWLo{} to \DiffWHi, excludes zero. The weighted precision of the rule is only \TestRulePw. Of its false positives, \RuleFPHighShare\% come from the strata with 4 or 5 stars, which make up most of the population, and for waiting, food and crowding \RuleFPNearShare\% have a praise or negation word near the aspect term, as in \textit{short queues}. Selection on the oversampled development set therefore favored a high-recall rule that does not carry over to the population. Because the corpus analysis describes the population, it uses BART, a choice made after the test evaluation, and reports the rule alongside.
+
+For BART, weighted F1 is highest for prices and waiting, at \BartFwPrice{} and \BartFwWait, and lowest for food, staff and crowding, at \BartFwFood, \BartFwStaff{} and \BartFwCrowd, so results for these three aspects are treated as exploratory. Unweighted macro F1 is \TestBartFCA{} in California, \TestBartFParis{} in Paris and \TestBartFHK{} in Hong Kong, whose test reviews carry only \TestPosHK{} complaint labels, against \TestPosCA{} and \TestPosParis{} in the other parks. Most BART errors are false positives, \BartFPAll{} against \BartFNAll{} false negatives, led by \BartFPStaff{} for staff and \BartFPCrowd{} for crowding. Many are cross-aspect errors. Reviews dominated by queue complaints receive staff scores near 1, and lines described as far too long are read as crowding. False negatives include sarcastic or implicit complaints and concessions that admit mediocre food before praising the park.
+
+\subsection{Complaint Rates by Park}
+Fig.~\ref{fig:parks}(a) shows that uncorrected rates depend strongly on the classifier. The keyword rule flags waiting in \RuleCAWait\%, \RuleParisWait\% and \RuleHKWait\% of the reviews in California, Paris and Hong Kong, and BART in \BartCAWait\%, \BartParisWait\% and \BartHKWait\%. After the prediction-powered correction, waiting has the highest point estimate in every park, \PrevCAWaitD\% in California, \PrevParisWaitD\% in Paris and \PrevHKWaitD\% in Hong Kong, with crowding close behind in California at \PrevCACrowdD\%. Paris has the highest corrected rate for five of the six aspects, including staff at \PrevParisStaff\%, closures at \PrevParisClosure\% and prices at \PrevParisPrice\%. The correction lowers the BART rates for staff and crowding in all three parks and raises those for closures, in line with the errors on the test set. With only \TestNHK{} to \TestNCA{} labeled test reviews per park, the intervals are wide and many overlap across parks.
+
+\subsection{Rating Differences and Reviewer Location}
+Fig.~\ref{fig:parks}(b) shows the rating differences within each park. In the uncorrected BART regression, a staff complaint goes with the largest drop in all three parks, \BCAStaffAbs{} stars in California, \BParisStaffAbs{} in Paris and \BHKStaffAbs{} in Hong Kong. Prices come next in California and Paris, at \BCAPriceAbs{} and \BParisPriceAbs{} stars, and closures in Hong Kong, at \BHKClosureAbs{} stars. Waiting, the most frequent complaint after correction, goes with drops of \BCAWaitAbs{} stars in California, \BParisWaitAbs{} in Paris and \BHKWaitAbs{} in Hong Kong. The keyword rule gives smaller drops for most aspects, with staff at only \RCAStaffAbs, \RParisStaffAbs{} and \RHKStaffAbs{} stars, because its false positives dilute the complaint groups. Other BART thresholds change any estimate by at most \ThrShiftMax{} stars, and dropping visit year by at most \NoYearShiftMax. Section~\mbox{III-E} shows that the leading role of staff is partly an artifact of classification error.
+
+For RQ3, BART flags waiting in \LocCAMatchWait\% of the \LocNCAMatch{} sampled California reviewers from the United States and in \LocCANonWait\% of the \LocNCANon{} others. In Hong Kong, the \LocNHKMatch{} reviewers who report Hong Kong are flagged more often for waiting, \LocHKMatchWait\% against \LocHKNonWait\%, and for crowding, \LocHKMatchCrowd\% against \LocHKNonCrowd\%, but the keyword rule does not reproduce the waiting gap. Only \LocNParisMatch{} of the \BartPerPark{} sampled Paris reviewers report France, too few for a comparison. The data show no consistent location effect, and a reported location does not establish residence.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_propagation.pdf}
+\caption{Classification errors and pooled rating differences. (a) Coefficients with 95\% intervals under five label sources. The first two use the 200 test reviews, the others the \BartN{} sampled reviews, of which the high-confidence fit keeps \ConfTwoNPooled. (b) Slopes in \SimReps{} simulated populations, with the mean and the central 95\% of the estimates. The dashed line is the true slope.}
+\label{fig:prop}
+\end{figure}
+
+\subsection{How Classification Errors Change the Estimates}
+Fig.~\ref{fig:prop}(a) compares pooled coefficients from five label sources. On the 200 test reviews, replacing the reference labels with BART predictions moves the waiting coefficient from \PLabWait{} to \PBPredTWait{} and the closure coefficient from \PLabClosure{} to \PBPredTClosure, while the staff coefficient moves from \PLabStaff{} to \PBPredTStaff. The errors therefore do more than weaken effects. They move part of the penalty of queue and closure reviews to staff.
+
+High-confidence predictions are more reliable. In test reviews whose six scores are all at most 0.2 or at least 0.8, \ConfErr\% of the aspect decisions are wrong, against \UncErr\% in the other test reviews. Such reviews make up \ConfTwoShare\% of the corpus sample, and Table~\ref{tab:sens} shows that restricting the park-specific regression to them changes the \ConfTwoEstimable{} estimates by a median of \ConfTwoMedShift{} stars and at most \ConfTwoMaxShift{} stars, for waiting in Paris. No estimate changes sign. The staff bias remains, however. The pooled staff estimate moves further from zero, to \PBConfTwoStaff, and \ConfFPShare\% of the BART false positives on the test set score at least 0.8. Confident errors pass the filter, while mixed reviews with intermediate scores are dropped.
+
+\begin{table}[t]
+\caption{Within-Park BART Rating Differences for All and High-Confidence Reviews}
+\label{tab:sens}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\input{tab_sensitivity.tex}\\[3pt]
+\parbox{0.96\columnwidth}{\footnotesize Differences in stars. High keeps the \ConfTwoN{} of \NRegBart{} reviews whose six scores are all at most 0.2 or at least 0.8.}
+\end{table}
+
+The prediction-powered correction in (\ref{eq:ppi}) gives a pooled waiting difference of \PBPPIWait{} stars, with a 95\% interval from \PBPPIWaitLo{} to \PBPPIWaitHi, and a closure difference of \PBPPIClosure{} stars, with an interval from \PBPPIClosureLo{} to \PBPPIClosureHi. Both are about twice the uncorrected \PBNaiveWait{} and \PBNaiveClosure{} stars. The price coefficient, \PBPPIPrice, is the largest in size, but its interval, \PBPPIPriceLo{} to \PBPPIPriceHi, just includes zero. The staff coefficient shrinks to \PBPPIStaff, with an interval from \PBPPIStaffLo{} to \PBPPIStaffHi, and the intervals for food and crowding also include zero. These are pooled differences adjusted for park, not corrected park-specific effects. The corrected standard errors are \PPIWidthMin{} to \PPIWidthMax{} times the uncorrected ones, which is the cost of relying on 200 labeled reviews. The simulation in Fig.~\ref{fig:prop}(b) shows the same trade-off. The uncorrected slope averages \SimNaive{} and never reaches the true value, while the corrected slope averages \SimPPI, with 95\% of its estimates between \SimPPILo{} and \SimPPIHi, and its 95\% intervals cover the true slope in \SimCoverPct\% of the populations.
+
+\section{Conclusion}
+This project built a documented Python pipeline that detects complaints in \NEligible{} Disneyland reviews and relates them to ratings. For RQ1, BART reached a population-weighted macro F1 of \TestBartFw{} against \TestRuleFw{} for the keyword rule, whose precision falls once satisfied reviews receive their population weight. After correction, waiting has the highest complaint rate in every park, from \PrevCAWaitD\% to \PrevParisWaitD\%. For RQ2, the uncorrected regression points to staff complaints, with drops of \BCAStaffAbs{} to \BParisStaffAbs{} stars. For RQ3, reported location shows no consistent pattern. For RQ4, the high-confidence filter moved park-level estimates by a median of \ConfTwoMedShift{} stars but kept the confident errors, while the pooled correction gave the clearest differences to waiting and closures, \PBPPIWait{} and \PBPPIClosure{} stars, and an interval for staff that includes zero. How often a complaint appears and how strongly it is tied to lower ratings are separate questions, and the answer to the second depends on how classification error is handled.
+
+The reference labels come from one language model rather than from people, so the reported accuracy is agreement with that model, and the correction targets these labels rather than true complaints. With 200 test labels the corrected estimates are imprecise, and their uncertainty can be understated in strata without observed disagreements. TripAdvisor reviewers choose whether to write, and the visits end in \YearLast. Natural next steps are human labels for part of the sample, more labels in the heavily weighted strata with 4 or 5 stars, and aspect-specific thresholds or a fine-tuned classifier to reduce cross-aspect errors.
+
+\section*{Acknowledgment}
+Claude (Anthropic) assisted with programming, editing and assigned the reference labels described in Section~\mbox{II-B}.
+
+\begin{thebibliography}{00}
+\bibitem{luo} J. M. Luo, H. Q. Vu, G. Li, and R. Law, ``Topic modelling for theme park online reviews: Analysis of Disneyland,'' \textit{J. Travel Tourism Marketing}, vol. 37, no. 2, pp. 272--285, 2020.
+\bibitem{pam} C. O. Pam, W. E. Ong, and A. Rahman, ``Multiple approaches in sentiment analysis on Disneyland reviews,'' \textit{Open Int. J. Informatics}, vol. 10, no. 1, pp. 21--36, 2022.
+\bibitem{bai} S. Bai, H. He, C. Han, M. Yang, X. Bi, and W. Fan, ``What makes a theme park experience less enjoyable? Evidence from online customer reviews of Disneyland China,'' \textit{Front. Psychol.}, vol. 14, Art. no. 1120483, 2023.
+\bibitem{pontiki} M. Pontiki, D. Galanis, J. Pavlopoulos, H. Papageorgiou, I. Androutsopoulos, and S. Manandhar, ``SemEval-2014 Task 4: Aspect based sentiment analysis,'' in \textit{Proc. 8th Int. Workshop Semantic Eval.}, Dublin, Ireland, 2014, pp. 27--35.
+\bibitem{absasurvey} W. Zhang, X. Li, Y. Deng, L. Bing, and W. Lam, ``A survey on aspect-based sentiment analysis: Tasks, methods, and challenges,'' \textit{IEEE Trans. Knowl. Data Eng.}, vol. 35, no. 11, pp. 11019--11038, Nov. 2023.
+\bibitem{yin} W. Yin, J. Hay, and D. Roth, ``Benchmarking zero-shot text classification: Datasets, evaluation and entailment approach,'' in \textit{Proc. EMNLP-IJCNLP}, Hong Kong, China, 2019, pp. 3914--3923.
+\bibitem{bart} M. Lewis \textit{et al.}, ``BART: Denoising sequence-to-sequence pre-training for natural language generation, translation, and comprehension,'' in \textit{Proc. 58th Annu. Meeting Assoc. Comput. Linguistics}, 2020, pp. 7871--7880.
+\bibitem{mnli} A. Williams, N. Nangia, and S. Bowman, ``A broad-coverage challenge corpus for sentence understanding through inference,'' in \textit{Proc. NAACL-HLT}, New Orleans, LA, USA, 2018, pp. 1112--1122.
+\bibitem{hfmodel} Facebook AI, ``facebook/bart-large-mnli,'' Hugging Face model card. Accessed: Dec. 10, 2026. [Online]. Available: \url{https://huggingface.co/facebook/bart-large-mnli}
+\bibitem{shen} C. Shen, W. Wei, D. Wang, and Z.-H. Wang, ``Zero-shot cross-domain aspect-based sentiment analysis via domain-contextualized chain-of-thought reasoning,'' in \textit{Findings Assoc. Comput. Linguistics: EMNLP 2025}, Suzhou, China, 2025, pp. 4558--4573.
+\bibitem{reality} W. Zhang, Y. Deng, B. Liu, S. J. Pan, and L. Bing, ``Sentiment analysis in the era of large language models: A reality check,'' in \textit{Findings Assoc. Comput. Linguistics: NAACL 2024}, Mexico City, Mexico, 2024, pp. 3881--3906.
+\bibitem{gilardi} F. Gilardi, M. Alizadeh, and M. Kubli, ``ChatGPT outperforms crowd workers for text-annotation tasks,'' \textit{Proc. Nat. Acad. Sci. USA}, vol. 120, no. 30, Art. no. e2305016120, 2023.
+\bibitem{fong} C. Fong and M. Tyler, ``Machine learning predictions as regression covariates,'' \textit{Political Anal.}, vol. 29, no. 4, pp. 467--484, 2021.
+\bibitem{dsl} N. Egami, M. Hinck, B. M. Stewart, and H. Wei, ``Using imperfect surrogates for downstream inference: Design-based supervised learning for social science applications of large language models,'' in \textit{Adv. Neural Inf. Process. Syst.}, vol. 36, 2023.
+\bibitem{ppi} A. N. Angelopoulos, S. Bates, C. Fannjiang, M. I. Jordan, and T. Zrnic, ``Prediction-powered inference,'' \textit{Science}, vol. 382, no. 6671, pp. 669--674, 2023.
+\bibitem{kaggle} A. Chillar, ``Disneyland reviews,'' Kaggle dataset. Accessed: Dec. 10, 2026. [Online]. Available: \url{https://www.kaggle.com/datasets/arushchillar/disneyland-reviews}
+\bibitem{mirror} andy-clarke-uofg, ``42,656 reviews of 3 Disneyland branches,'' GitHub. Accessed: Dec. 10, 2026. [Online]. Available: {\def\UrlBreaks{\do\/}\def\UrlBigBreaks{}\url{https://gist.github.com/andy-clarke-uofg/c3f6d96e1416634a82036f8372d6efbc}}
+\bibitem{langid} M. Lui and T. Baldwin, ``langid.py: An off-the-shelf language identification tool,'' in \textit{Proc. ACL 2012 Syst. Demonstrations}, Jeju Island, Korea, 2012, pp. 25--30.
+\bibitem{transformers} T. Wolf \textit{et al.}, ``Transformers: State-of-the-art natural language processing,'' in \textit{Proc. 2020 Conf. Empirical Methods Natural Lang. Process.: Syst. Demonstrations}, 2020, pp. 38--45.
+\bibitem{hc3} J. G. MacKinnon and H. White, ``Some heteroskedasticity-consistent covariance matrix estimators with improved finite sample properties,'' \textit{J. Econometrics}, vol. 29, no. 3, pp. 305--325, 1985.
+\end{thebibliography}
+\end{document}

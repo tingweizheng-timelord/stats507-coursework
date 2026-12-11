@@ -1,0 +1,73 @@
+classifier,park,location,aspect,n,positives,share
+bart,California,matching,wait,969,202,0.2084623323013416
+bart,California,matching,price,969,161,0.16615067079463364
+bart,California,matching,food,969,51,0.05263157894736842
+bart,California,matching,staff,969,169,0.17440660474716202
+bart,California,matching,crowd,969,247,0.2549019607843137
+bart,California,matching,closure,969,83,0.08565531475748193
+bart,California,nonmatching,wait,531,124,0.2335216572504708
+bart,California,nonmatching,price,531,81,0.15254237288135594
+bart,California,nonmatching,food,531,35,0.06591337099811675
+bart,California,nonmatching,staff,531,87,0.1638418079096045
+bart,California,nonmatching,crowd,531,145,0.2730696798493409
+bart,California,nonmatching,closure,531,31,0.0583804143126177
+bart,Hong Kong,matching,wait,77,15,0.19480519480519481
+bart,Hong Kong,matching,price,77,12,0.15584415584415584
+bart,Hong Kong,matching,food,77,7,0.09090909090909091
+bart,Hong Kong,matching,staff,77,11,0.14285714285714285
+bart,Hong Kong,matching,crowd,77,19,0.24675324675324675
+bart,Hong Kong,matching,closure,77,3,0.03896103896103896
+bart,Hong Kong,nonmatching,wait,1423,204,0.1433591004919185
+bart,Hong Kong,nonmatching,price,1423,205,0.14406184118060436
+bart,Hong Kong,nonmatching,food,1423,89,0.06254392129304287
+bart,Hong Kong,nonmatching,staff,1423,202,0.14195361911454674
+bart,Hong Kong,nonmatching,crowd,1423,232,0.16303583977512298
+bart,Hong Kong,nonmatching,closure,1423,46,0.03232607167955025
+bart,Paris,matching,wait,22,12,0.5454545454545454
+bart,Paris,matching,price,22,12,0.5454545454545454
+bart,Paris,matching,food,22,6,0.2727272727272727
+bart,Paris,matching,staff,22,11,0.5
+bart,Paris,matching,crowd,22,10,0.45454545454545453
+bart,Paris,matching,closure,22,7,0.3181818181818182
+bart,Paris,nonmatching,wait,1478,531,0.35926928281461434
+bart,Paris,nonmatching,price,1478,457,0.3092016238159675
+bart,Paris,nonmatching,food,1478,257,0.17388362652232747
+bart,Paris,nonmatching,staff,1478,489,0.3308525033829499
+bart,Paris,nonmatching,crowd,1478,526,0.35588633288227334
+bart,Paris,nonmatching,closure,1478,256,0.17320703653585928
+rules,California,matching,wait,12331,5988,0.4856053848025302
+rules,California,matching,price,12331,3372,0.2734571405401022
+rules,California,matching,food,12331,3583,0.29056848592977047
+rules,California,matching,staff,12331,2561,0.2076879409618036
+rules,California,matching,crowd,12331,4984,0.4041845754602222
+rules,California,matching,closure,12331,1380,0.11191306463384965
+rules,California,nonmatching,wait,7065,3814,0.5398443029016278
+rules,California,nonmatching,price,7065,1905,0.26963906581740976
+rules,California,nonmatching,food,7065,2121,0.30021231422505307
+rules,California,nonmatching,staff,7065,1530,0.21656050955414013
+rules,California,nonmatching,crowd,7065,2715,0.3842887473460722
+rules,California,nonmatching,closure,7065,723,0.10233545647558387
+rules,Hong Kong,matching,wait,527,191,0.36242884250474383
+rules,Hong Kong,matching,price,527,127,0.2409867172675522
+rules,Hong Kong,matching,food,527,171,0.32447817836812143
+rules,Hong Kong,matching,staff,527,66,0.1252371916508539
+rules,Hong Kong,matching,crowd,527,152,0.2884250474383302
+rules,Hong Kong,matching,closure,527,23,0.04364326375711575
+rules,Hong Kong,nonmatching,wait,9079,3693,0.4067628593457429
+rules,Hong Kong,nonmatching,price,9079,2428,0.2674303337371957
+rules,Hong Kong,nonmatching,food,9079,3105,0.34199801740279767
+rules,Hong Kong,nonmatching,staff,9079,1277,0.14065425707677057
+rules,Hong Kong,nonmatching,crowd,9079,2446,0.2694129309395308
+rules,Hong Kong,nonmatching,closure,9079,555,0.06113008040533098
+rules,Paris,matching,wait,200,114,0.57
+rules,Paris,matching,price,200,88,0.44
+rules,Paris,matching,food,200,88,0.44
+rules,Paris,matching,staff,200,73,0.365
+rules,Paris,matching,crowd,200,70,0.35
+rules,Paris,matching,closure,200,44,0.22
+rules,Paris,nonmatching,wait,13427,8039,0.5987189990318016
+rules,Paris,nonmatching,price,13427,5805,0.4323378267669621
+rules,Paris,nonmatching,food,13427,6509,0.48476949430252475
+rules,Paris,nonmatching,staff,13427,4387,0.32672972369107023
+rules,Paris,nonmatching,crowd,13427,4839,0.3603932375065167
+rules,Paris,nonmatching,closure,13427,3097,0.23065465107618977

@@ -1,0 +1,23 @@
+{
+  "primary": {
+    "family": "rules",
+    "method": "mention",
+    "dev_macro_f1": 0.748421910937689
+  },
+  "best_by_family": {
+    "rules": {
+      "family": "rules",
+      "method": "mention",
+      "dev_macro_f1": 0.748421910937689
+    },
+    "bart": {
+      "family": "bart",
+      "method": "bart",
+      "dev_macro_f1": 0.7268481231871284,
+      "wording": 0.0,
+      "threshold": 0.5
+    }
+  },
+  "dev_reference_sha256": "efbd037ec2e555d532dafbc281e7d5e26a00a31306562167e5db9419f5a716c3",
+  "rule": "highest development macro F1; frozen before any test metric is computed"
+}

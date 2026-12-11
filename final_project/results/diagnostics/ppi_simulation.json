@@ -1,0 +1,29 @@
+{
+  "reps": 300,
+  "true_slope": -1.0,
+  "naive_mean": -0.829029270293978,
+  "ppi_mean": -0.995635798654306,
+  "ppi_sd": 0.17183111247703617,
+  "ppi_coverage_95": 0.9533333333333334,
+  "naive_sd": 0.04239070290546333,
+  "naive_central95": [
+    -0.9117695848951073,
+    -0.7472045457031282
+  ],
+  "ppi_central95": [
+    -1.3575064457077917,
+    -0.7048389401775148
+  ],
+  "design": {
+    "population": 40000,
+    "predicted": 4500,
+    "labelled": 200,
+    "prevalence": 0.15,
+    "recall": 0.7,
+    "false_positive_rate": [
+      0.03,
+      0.11
+    ],
+    "low_rating_cutoff": 3.5
+  }
+}

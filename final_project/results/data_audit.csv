@@ -1,0 +1,4 @@
+park,raw,deduplicated,valid,eligible_english,duplicates,invalid,non_english,missing_year,median_words
+California,19406,19400,19400,19396,6,0,4,1203,71.0
+Paris,13630,13629,13629,13627,1,0,2,936,112.0
+Hong Kong,9620,9607,9607,9606,13,0,1,473,70.0

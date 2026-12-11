@@ -1,0 +1,10 @@
+{
+  "train_n": 34103,
+  "test_n": 8526,
+  "majority_accuracy": 0.5426929392446633,
+  "accuracy": 0.6359371334740793,
+  "macro_f1": 0.432051425577949,
+  "within_one_star": 0.9370161857846587,
+  "low_rating_f1": 0.6531061022539857,
+  "warning": "These metrics predict ratings, not complaint detection accuracy."
+}

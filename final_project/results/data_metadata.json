@@ -1,0 +1,14 @@
+{
+  "source_sha256": "e0c905e55634b950739995ee6ed385cf415f2ae3ec7c7fa2ae892fe8f4e4f28a",
+  "raw": 42656,
+  "deduplicated": 42636,
+  "eligible": 42629,
+  "language_method": "langid, first 4000 characters, top language 'en'",
+  "seed": 507,
+  "years": [
+    2010,
+    2019
+  ],
+  "median_words": 81.0,
+  "reviewer_locations": 162
+}

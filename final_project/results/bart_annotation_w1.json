@@ -1,0 +1,20 @@
+{
+  "model": "facebook/bart-large-mnli",
+  "revision": "d7645e127eaf1aefc7862fd59a17a5aa8558b8ce",
+  "wording": 1,
+  "hypotheses": [
+    "Waiting in line was a frustrating part of this visit.",
+    "The cost of the visit or purchases was unreasonable.",
+    "The guest was dissatisfied with food quality, choice, or dining.",
+    "The guest was dissatisfied with employee service.",
+    "The park felt uncomfortably overcrowded to the guest.",
+    "The guest was dissatisfied with attraction closures or breakdowns."
+  ],
+  "max_length": 320,
+  "bf16": true,
+  "sample": "annotation all",
+  "n": 300,
+  "score": "softmax over (contradiction, entailment) logits; not calibrated",
+  "seconds_this_run": 4.6,
+  "complete": true
+}

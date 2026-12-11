@@ -1,0 +1,20 @@
+{
+  "model": "facebook/bart-large-mnli",
+  "revision": "d7645e127eaf1aefc7862fd59a17a5aa8558b8ce",
+  "wording": 0,
+  "hypotheses": [
+    "The guest complains about long waiting times or queues.",
+    "The guest complains about high prices or poor value for money.",
+    "The guest complains about the food or dining experience.",
+    "The guest complains about rude or unhelpful staff.",
+    "The guest complains about excessive crowding.",
+    "The guest complains that attractions were closed, broken, or under maintenance."
+  ],
+  "max_length": 320,
+  "bf16": true,
+  "sample": "annotation all",
+  "n": 300,
+  "score": "softmax over (contradiction, entailment) logits; not calibrated",
+  "seconds_this_run": 92.3,
+  "complete": true
+}

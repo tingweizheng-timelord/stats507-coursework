@@ -1,0 +1,4 @@
+aspect,false_positives,praise_or_negation_nearby,share_fp_in_high_rating_strata
+wait,32,13,0.5380116959064327
+food,43,21,0.5380116959064327
+crowd,42,19,0.5380116959064327
